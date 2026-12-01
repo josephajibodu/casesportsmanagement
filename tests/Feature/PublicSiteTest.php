@@ -5,6 +5,8 @@ use App\Models\NewsArticle;
 use App\Models\Partner;
 use App\Models\Talent;
 use App\Models\TeamMember;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Vite;
 
 use function Pest\Laravel\get;
 
@@ -89,4 +91,21 @@ it('separates players from coaches', function () {
     get(route('players.index'))
         ->assertOk()
         ->assertSee($this->talent->full_name);
+});
+
+it('caps the preload Link header so the web server does not reject the response', function () {
+    $preloadedAssets = collect(range(1, 60))->mapWithKeys(fn (int $index) => [
+        "https://casesportsmanagement.com/build-static/assets/font-{$index}-normal-ABCDEFGH.woff2" => [
+            'rel="preload"', 'as="font"', 'type="font/woff2"', 'crossorigin="anonymous"',
+        ],
+    ])->all();
+
+    Vite::shouldReceive('preloadedAssets')->andReturn($preloadedAssets);
+
+    Route::middleware('web')->get('/_preload-header-test', fn () => response('ok'));
+
+    $linkHeader = get('/_preload-header-test')->assertOk()->headers->get('Link');
+
+    expect(substr_count($linkHeader, 'rel="preload"'))->toBe(10)
+        ->and(strlen($linkHeader))->toBeLessThan(4096);
 });
